@@ -1,4 +1,4 @@
-// Mapa de Traqueteo: ciudades, vías y billetes.
+// Mapas de Traqueteo: paradas, vías y billetes.
 (function (g) {
   // nombre, longitud, latitud (algo desplazadas para que se lean bien), lado de la etiqueta
   const CIUDADES = {
@@ -101,16 +101,6 @@
     alm-mur 3 a
   `;
 
-  const rutas = [];
-  VIAS.trim().split('\n').forEach((linea) => {
-    const [par, largo, colores] = linea.trim().split(/\s+/);
-    const [a, b] = par.split('-');
-    const cs = colores.split('/');
-    cs.forEach((color, i) => {
-      rutas.push({ id: rutas.length, a, b, largo: +largo, color, doble: cs.length > 1 ? i : -1 });
-    });
-  });
-
   const PARES = `
     cor-mad cor-bcn cor-sev cor-pam vig-bil vig-zar vig-val opo-mad opo-zar opo-mur
     lis-bcn lis-val lis-bil lis-gra far-mad far-zar far-val cad-mad cad-bil cad-val
@@ -120,27 +110,182 @@
     cor-bil vig-sal opo-bad lis-sev mad-bcn mad-ali mad-pam val-bur zar-cre cac-val
   `.trim().split(/\s+/);
 
-  function distancia(desde, hasta) {
-    const d = { [desde]: 0 };
-    const pendientes = new Set(Object.keys(CIUDADES));
-    while (pendientes.size) {
-      let u = null;
-      for (const c of pendientes) if (d[c] !== undefined && (u === null || d[c] < d[u])) u = c;
-      if (u === null) break;
-      pendientes.delete(u);
-      for (const r of rutas) {
-        const v = r.a === u ? r.b : r.b === u ? r.a : null;
-        if (v && (d[v] === undefined || d[u] + r.largo < d[v])) d[v] = d[u] + r.largo;
+  // Metro de Madrid, muy resumido: nombre, x, y, lado de la etiqueta (esquema propio).
+  const METRO = {
+    pit: ['Pitis', 170, 90, 'n'],
+    cha: ['Chamartín', 560, 90, 'n'],
+    aer: ['Aeropuerto', 960, 70, 'n'],
+    mar: ['Mar de Cristal', 820, 200, 'e'],
+    pca: ['Pza. Castilla', 560, 220, 'o'],
+    uni: ['C. Universitaria', 190, 270, 's'],
+    cuc: ['Cuatro Caminos', 390, 290, 'n'],
+    nmi: ['N. Ministerios', 560, 350, 'o'],
+    ame: ['Av. América', 700, 390, 'n'],
+    cil: ['Ciudad Lineal', 870, 340, 'n'],
+    mus: ['Las Musas', 990, 450, 'n'],
+    mon: ['Moncloa', 230, 420, 'o'],
+    arg: ['Argüelles', 290, 520, 'o'],
+    alm: ['Alonso Martínez', 500, 470, 'n'],
+    ven: ['Ventas', 840, 500, 's'],
+    goy: ['Goya', 700, 530, 's'],
+    cam: ['Casa de Campo', 100, 560, 'n'],
+    pes: ['Pza. España', 330, 610, 'n'],
+    gvi: ['Gran Vía', 480, 590, 'n'],
+    pri: ['Príncipe Pío', 170, 690, 's'],
+    ope: ['Ópera', 340, 720, 's'],
+    sol: ['Sol', 480, 700, 'e'],
+    ret: ['Retiro', 620, 640, 'n'],
+    sai: ['Sainz de Baranda', 750, 650, 's'],
+    pav: ['Pavones', 950, 650, 's'],
+    ato: ['Atocha', 600, 790, 'n'],
+    emb: ['Embajadores', 430, 830, 'n'],
+    pac: ['Pacífico', 730, 780, 'n'],
+    pda: ['Pta. Arganda', 950, 810, 's'],
+    alu: ['Aluche', 80, 860, 's'],
+    opo: ['Oporto', 240, 900, 'n'],
+    pva: ['Pte. Vallecas', 800, 920, 's'],
+    eli: ['Pza. Elíptica', 330, 990, 'o'],
+    leg: ['Legazpi', 540, 960, 's'],
+    vil: ['Villaverde Alto', 420, 1100, 's'],
+  };
+
+  const VIAS_METRO = `
+    pit-cha 3 n
+    pit-uni 2 v
+    pit-cuc 3 j
+    cha-pca 1 x/x
+    cha-mar 3 r
+    cha-aer 4 a
+    aer-mar 2 m
+    mar-pca 2 j
+    mar-cil 2 n
+    mar-ame 2 x
+    pca-cuc 2 a
+    pca-nmi 1 x
+    pca-ame 2 v
+    uni-cuc 2 r
+    uni-mon 1 x
+    cuc-mon 2 m
+    cuc-nmi 2 r/n
+    cuc-alm 2 a
+    nmi-ame 1 x/x
+    nmi-alm 1 j
+    mon-arg 1 x/x
+    mon-cam 2 v
+    arg-cam 2 n
+    arg-pes 1 m
+    arg-alm 2 j
+    alm-gvi 1 v
+    alm-ame 2 m
+    alm-goy 2 r
+    ame-cil 2 a/r
+    ame-goy 1 x
+    ame-ven 2 m
+    cil-mus 1 x
+    cil-ven 1 x
+    mus-ven 2 n
+    mus-pav 2 j
+    ven-goy 1 x/x
+    ven-pav 2 a
+    ven-sai 2 v
+    goy-gvi 2 a
+    goy-ret 1 j
+    goy-sai 1 n
+    cam-pri 1 x
+    cam-alu 3 m
+    pes-pri 2 r
+    pes-ope 1 x
+    pes-gvi 1 x/x
+    pri-ope 2 x/x
+    pri-alu 2 a
+    pri-opo 2 n
+    gvi-sol 1 x/x
+    ope-sol 1 x/x
+    ope-emb 1 v
+    sol-ret 1 m
+    sol-emb 1 x
+    sol-ato 2 a/j
+    ret-sai 1 r
+    ret-ato 2 v
+    sai-pav 2 m
+    sai-pac 1 j
+    pav-pda 2 r
+    emb-ato 2 x
+    emb-opo 2 r
+    emb-leg 1 m
+    ato-pac 1 x/x
+    ato-leg 2 n
+    pac-pda 2 a
+    pac-pva 1 x
+    pva-pda 2 n
+    pva-leg 3 j
+    alu-opo 2 v/m
+    alu-vil 4 n
+    opo-eli 1 x
+    eli-vil 1 j
+    eli-leg 2 a
+    leg-vil 2 r
+  `;
+
+  const PARES_METRO = `
+    pit-ato pit-sol pit-pva pit-mus aer-sol aer-pri aer-leg aer-alu cha-vil cha-opo
+    cha-emb mar-opo mar-ato mar-pri mus-mon mus-alu mus-eli pda-mon pda-cuc pda-pri
+    vil-ame vil-ven vil-mon alu-goy alu-cil alu-pca uni-pac uni-leg uni-ven cam-pva
+    cam-sai cam-nmi eli-nmi eli-goy pva-cuc pav-arg pav-sol cil-pes mon-ret pca-emb
+    aer-cha pit-mon sol-goy opo-ret pri-ame cuc-ato
+  `.trim().split(/\s+/);
+
+  function montar(nombre, vagones, ancho, alto, ciudades, vias, pares, extra) {
+    const rutas = [];
+    vias.trim().split('\n').forEach((linea) => {
+      const [par, largo, colores] = linea.trim().split(/\s+/);
+      const [a, b] = par.split('-');
+      const cs = colores.split('/');
+      cs.forEach((color, i) => {
+        rutas.push({ id: rutas.length, a, b, largo: +largo, color, doble: cs.length > 1 ? i : -1 });
+      });
+    });
+    const distancia = (desde, hasta) => {
+      const d = { [desde]: 0 };
+      const pendientes = new Set(Object.keys(ciudades));
+      while (pendientes.size) {
+        let u = null;
+        for (const c of pendientes) if (d[c] !== undefined && (u === null || d[c] < d[u])) u = c;
+        if (u === null) break;
+        pendientes.delete(u);
+        for (const r of rutas) {
+          const v = r.a === u ? r.b : r.b === u ? r.a : null;
+          if (v && (d[v] === undefined || d[u] + r.largo < d[v])) d[v] = d[u] + r.largo;
+        }
       }
-    }
-    return d[hasta];
+      return d[hasta];
+    };
+    const billetes = pares.map((par, id) => {
+      const [a, b] = par.split('-');
+      return { id, a, b, puntos: distancia(a, b) };
+    });
+    return { nombre, vagones, ancho, alto, ciudades, rutas, billetes, ...extra };
   }
 
-  const billetes = PARES.map((par, id) => {
-    const [a, b] = par.split('-');
-    return { id, a, b, puntos: distancia(a, b) };
-  });
+  // La península se coloca a partir de longitud y latitud.
+  const xy = (lon, lat) => [(lon + 10.3) * 82, (44.2 - lat) * 112];
+  const iberia = {};
+  for (const c in CIUDADES) {
+    const [nombre, lon, lat, lado] = CIUDADES[c];
+    iberia[c] = [nombre, ...xy(lon, lat), lado];
+  }
+  const COSTA = [
+    [-9.6, 43.6], [-7.6, 44.0], [-5.8, 43.8], [-3.5, 43.75], [-1.7, 43.6], [-0.3, 43.1], [1.4, 43.0], [3.4, 42.6],
+    [3.4, 41.9], [2.3, 41.1], [1.0, 40.85], [0.0, 39.8], [0.2, 38.7], [-0.4, 38.0], [-0.7, 37.5], [-1.7, 37.2],
+    [-2.1, 36.5], [-4.4, 36.3], [-5.5, 35.9], [-6.5, 36.3], [-6.5, 36.9], [-7.4, 36.9], [-9.2, 36.7], [-9.2, 38.3],
+    [-9.7, 38.6], [-9.2, 39.6], [-9.0, 40.9], [-9.2, 42.0], [-9.5, 42.9],
+  ].map(([lon, lat]) => xy(lon, lat).map(Math.round).join(',')).join(' ');
 
-  g.MAPA = { CIUDADES, rutas, billetes, distancia };
-  if (typeof module !== 'undefined') module.exports = g.MAPA;
+  const MAPAS = {
+    iberia: montar('Península', 35, 1160, 940, iberia, VIAS, PARES, { costa: COSTA }),
+    metro: montar('Metro de Madrid', 30, 1120, 1170, METRO, VIAS_METRO, PARES_METRO, {}),
+  };
+
+  g.MAPAS = MAPAS;
+  if (typeof module !== 'undefined') module.exports = MAPAS;
 })(typeof window !== 'undefined' ? window : globalThis);

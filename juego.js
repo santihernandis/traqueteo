@@ -1,9 +1,9 @@
 // Reglas de Traqueteo. Sin DOM ni red: el móvil del anfitrión ejecuta esto.
 (function (g) {
-  const MAPA = typeof module !== 'undefined' ? require('./mapa.js') : g.MAPA;
+  const MAPAS = typeof module !== 'undefined' ? require('./mapa.js') : g.MAPAS;
+  const mapaDe = (s) => MAPAS[s.mapa] || MAPAS.iberia;
   const COLORES = ['r', 'a', 'v', 'm', 'n', 'j'];
   const PUNTOS = { 1: 1, 2: 3, 3: 5, 4: 8, 5: 11, 6: 15 };
-  const VAGONES = 35;
   const PREMIO_LARGO = 10;
 
   function barajar(lista, azar) {
@@ -14,14 +14,16 @@
     return lista;
   }
 
-  function crear(nombres, azar = Math.random) {
+  function crear(nombres, azar = Math.random, idMapa = 'iberia') {
     if (nombres.length < 2 || nombres.length > 5) throw new Error('De 2 a 5 jugadores');
     const mazo = [];
     COLORES.forEach((c) => { for (let i = 0; i < 12; i++) mazo.push(c); });
     for (let i = 0; i < 14; i++) mazo.push('*');
     barajar(mazo, azar);
+    const MAPA = MAPAS[idMapa];
     const s = {
       v: 1,
+      mapa: idMapa,
       fase: 'inicio', // inicio | juego | fin
       turno: Math.floor(azar() * nombres.length),
       robadas: 0, // cartas robadas en este turno
@@ -33,7 +35,7 @@
       ultima: null, // turnos que quedan en la ronda final
       diario: [],
       jugadores: nombres.map((nombre) => ({
-        nombre, vagones: VAGONES, puntos: 0, mano: [], billetes: [], oferta: null, minimo: 0,
+        nombre, vagones: MAPA.vagones, puntos: 0, mano: [], billetes: [], oferta: null, minimo: 0,
       })),
     };
     for (const j of s.jugadores) {
@@ -85,10 +87,9 @@
     if (s.duenos[ruta.id] !== undefined) return false;
     if (s.jugadores[i].vagones < ruta.largo) return false;
     if (ruta.doble >= 0) {
-      const gemela = MAPA.rutas.find((r) => r.id !== ruta.id && r.a === ruta.a && r.b === ruta.b);
-      const dueno = s.duenos[gemela.id];
-      // Con 2 o 3 jugadores solo se usa una de las dos vías.
-      if (dueno !== undefined && (dueno === i || s.jugadores.length < 4)) return false;
+      const gemela = mapaDe(s).rutas.find((r) => r.id !== ruta.id && r.a === ruta.a && r.b === ruta.b);
+      // Cada vía de una doble puede ser de un jugador distinto, pero no las dos del mismo.
+      if (s.duenos[gemela.id] === i) return false;
     }
     return true;
   }
@@ -99,7 +100,7 @@
 
   function puedeHacerAlgo(s, i) {
     return puedeRobar(s) || s.billetes.length > 0 ||
-      MAPA.rutas.some((r) => libre(s, i, r) && pagos(s.jugadores[i].mano, r).length);
+      mapaDe(s).rutas.some((r) => libre(s, i, r) && pagos(s.jugadores[i].mano, r).length);
   }
 
   function apuntar(s, texto) {
@@ -166,7 +167,7 @@
     } else if (s.robadas) {
       return 'Ya has robado una carta: roba la segunda';
     } else if (accion.tipo === 'ocupar') {
-      const ruta = MAPA.rutas[accion.ruta];
+      const ruta = mapaDe(s).rutas[accion.ruta];
       if (!ruta || !libre(s, i, ruta)) return 'No puedes ocupar esa vía';
       const pago = pagos(j.mano, ruta).find((p) => p.color === accion.color);
       if (!pago) return 'No tienes cartas suficientes';
@@ -179,7 +180,7 @@
       j.vagones -= ruta.largo;
       j.puntos += PUNTOS[ruta.largo];
       reponer(s, azar);
-      apuntar(s, `🚂 ${j.nombre} tiende ${MAPA.CIUDADES[ruta.a][0]} – ${MAPA.CIUDADES[ruta.b][0]} (+${PUNTOS[ruta.largo]})`);
+      apuntar(s, `🚂 ${j.nombre} tiende ${mapaDe(s).ciudades[ruta.a][0]} – ${mapaDe(s).ciudades[ruta.b][0]} (+${PUNTOS[ruta.largo]})`);
       pasarTurno(s);
     } else if (accion.tipo === 'pedir') {
       if (!s.billetes.length) return 'No quedan billetes';
@@ -215,7 +216,7 @@
   }
 
   function redDe(s, i) {
-    return MAPA.rutas.filter((r) => s.duenos[r.id] === i);
+    return mapaDe(s).rutas.filter((r) => s.duenos[r.id] === i);
   }
 
   function conectadas(rutas, a, b) {
@@ -255,10 +256,10 @@
     s.final = s.jugadores.map((j, i) => {
       const red = redDe(s, i);
       const billetes = j.billetes.map((id) => {
-        const b = MAPA.billetes[id];
+        const b = mapaDe(s).billetes[id];
         return { id, hecho: conectadas(red, b.a, b.b) };
       });
-      const porBilletes = billetes.reduce((t, b) => t + (b.hecho ? 1 : -1) * MAPA.billetes[b.id].puntos, 0);
+      const porBilletes = billetes.reduce((t, b) => t + (b.hecho ? 1 : -1) * mapaDe(s).billetes[b.id].puntos, 0);
       const premio = record > 0 && largos[i] === record ? PREMIO_LARGO : 0;
       return {
         i, nombre: j.nombre, vias: j.puntos, billetes, porBilletes, largo: largos[i], premio,
@@ -274,7 +275,7 @@
     const yo = s.jugadores[i];
     const red = redDe(s, i);
     return {
-      v: s.v, fase: s.fase, turno: s.turno, robadas: s.robadas, yo: i,
+      v: s.v, mapa: s.mapa, fase: s.fase, turno: s.turno, robadas: s.robadas, yo: i,
       mercado: s.mercado, mazo: s.mazo.length + s.descartes.length, pilaBilletes: s.billetes.length,
       duenos: s.duenos, ultima: s.ultima, diario: s.diario.slice(-8), final: s.final,
       puedeHacerAlgo: s.fase === 'juego' && s.turno === i ? puedeHacerAlgo(s, i) : true,
@@ -283,12 +284,12 @@
         cartas: j.mano.length, billetes: j.billetes.length, eligiendo: !!j.oferta,
       })),
       mano: yo.mano,
-      billetes: yo.billetes.map((id) => ({ id, hecho: conectadas(red, MAPA.billetes[id].a, MAPA.billetes[id].b) })),
+      billetes: yo.billetes.map((id) => ({ id, hecho: conectadas(red, mapaDe(s).billetes[id].a, mapaDe(s).billetes[id].b) })),
       oferta: yo.oferta,
       minimo: yo.minimo,
     };
   }
 
-  g.JUEGO = { COLORES, PUNTOS, VAGONES, PREMIO_LARGO, crear, jugar, saltar, vista, pagos, libre, conectadas, masLargo, terminar };
+  g.JUEGO = { COLORES, PUNTOS, PREMIO_LARGO, crear, jugar, saltar, vista, pagos, libre, conectadas, masLargo, terminar };
   if (typeof module !== 'undefined') module.exports = g.JUEGO;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,6 +1,11 @@
 // Interfaz de Traqueteo.
 (function () {
-  const { CIUDADES, rutas, billetes: BILLETES } = MAPA;
+  let CIUDADES, rutas, BILLETES, MAPA;
+  const usarMapa = (id) => {
+    MAPA = MAPAS[id] || MAPAS.iberia;
+    ({ ciudades: CIUDADES, rutas, billetes: BILLETES } = MAPA);
+  };
+  usarMapa('iberia');
   const $app = document.getElementById('app');
   const NOMBRE_COLOR = { r: 'Rojo', a: 'Azul', v: 'Verde', m: 'Amarillo', n: 'Negro', j: 'Naranja', '*': 'Comodín', x: 'Cualquiera' };
   const SIMBOLO = { r: '●', a: '◆', v: '▲', m: '★', n: '■', j: '✚', '*': '🌈', x: '' };
@@ -21,6 +26,7 @@
   let con = null;        // conexión
   let sala = null;       // {codigo, anfitrion, gente:[{id,nombre}], estado}
   let vista = null;      // vista de la partida
+  let mapaSala = 'iberia';
   let gente = [];        // [{nombre, visto}] para pintar la sala
   let enLinea = false;
   let panel = null;      // ventana emergente abierta
@@ -61,6 +67,7 @@
     const i = sala.gente.findIndex((p) => p.id === id);
     return {
       t: 'estado',
+      mapa: sala.mapa || 'iberia',
       gente: sala.gente.map((p) => ({ nombre: p.nombre, aqui: conectado(p.id) })),
       vista: sala.estado && i >= 0 ? JUEGO.vista(sala.estado, i) : null,
     };
@@ -163,7 +170,8 @@
   // ---------- Común ----------
   function recibirEstado(m) {
     const antes = vista;
-    const cambio = JSON.stringify([m.gente, m.vista]) !== JSON.stringify([gente, vista]);
+    const cambio = JSON.stringify([m.mapa, m.gente, m.vista]) !== JSON.stringify([mapaSala, gente, vista]);
+    mapaSala = m.mapa || 'iberia';
     gente = m.gente;
     vista = m.vista;
     esperandoRespuesta = false;
@@ -172,6 +180,8 @@
       navigator.vibrate?.(200);
       avisar('¡Te toca!');
     }
+    if (vista && antes && antes.mapa !== vista.mapa) zoom = resaltado = null;
+    usarMapa(vista ? vista.mapa : mapaSala);
     if (antes && vista && antes.v !== vista.v) panel = panel === 'diario' || panel === 'billetes' ? panel : null;
     pintar();
   }
@@ -199,6 +209,7 @@
     setTimeout(() => c?.cerrar(), 300);
     con = sala = vista = panel = zoom = resaltado = null;
     gente = [];
+    mapaSala = 'iberia';
     marcados = new Set();
     guardado.quitar('sala');
     history.replaceState(null, '', location.pathname + location.search);
@@ -215,7 +226,7 @@
     const invitacion = (location.hash.slice(1) || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5);
     $app.innerHTML = `<section class="portada">
       <div class="loco">🚂</div><h1>Traqueteo</h1>
-      <p>Tiende tus vías por la península. De 2 a 5 jugadores, cada uno con su móvil.</p>
+      <p>Tiende tus vías por la península o por el metro de Madrid. De 2 a 5 jugadores, cada uno con su móvil.</p>
       <input id="nombre" maxlength="12" placeholder="Tu nombre" autocomplete="nickname" value="${esc(guardado.leer('nombre') || '')}">
       ${invitacion ? `<button data-a="unirse">Entrar en la sala ${invitacion}</button>` : '<button data-a="crear">Crear sala</button>'}
       <div class="fila"><input id="codigo" maxlength="5" placeholder="CÓDIGO" autocapitalize="characters" autocomplete="off" value="${invitacion}">
@@ -237,6 +248,9 @@
       <p>Código de la sala</p><h1 class="codigo">${sala.codigo}</h1>
       <div class="qr">${qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true })}</div>
       <button data-a="compartir" class="suave">Enviar invitación</button>
+      ${sala.anfitrion
+        ? `<div class="fila">${Object.entries(MAPAS).map(([id, m]) => `<button data-a="mapa" data-mapa="${id}" class="${id === mapaSala ? '' : 'suave'}">${m.nombre}</button>`).join('')}</div>`
+        : `<p>Mapa: <b>${MAPAS[mapaSala].nombre}</b></p>`}
       <ul class="lista">${gente.map((p, i) => `<li><b style="background:${TINTA[i]}">${FICHA[i]}</b> ${esc(p.nombre)} ${p.aqui ? '' : '<small>(sin conexión)</small>'}</li>`).join('')}</ul>
       ${sala.anfitrion
         ? `<button data-a="empezar" ${gente.length < 2 ? 'disabled' : ''}>${gente.length < 2 ? 'Esperando jugadores…' : `Empezar (${gente.length})`}</button>
@@ -247,22 +261,12 @@
   }
 
   // ---------- Mapa ----------
-  const ESCALA = 100;
-  const punto = (c) => {
-    const [, lon, lat] = CIUDADES[c];
-    return [(lon + 10.3) * 0.82 * ESCALA, (44.2 - lat) * 1.12 * ESCALA];
-  };
-  const TIERRA = [
-    [-9.6, 43.6], [-7.6, 44.0], [-5.8, 43.8], [-3.5, 43.75], [-1.7, 43.6], [-0.3, 43.1], [1.4, 43.0], [3.4, 42.6],
-    [3.4, 41.9], [2.3, 41.1], [1.0, 40.85], [0.0, 39.8], [0.2, 38.7], [-0.4, 38.0], [-0.7, 37.5], [-1.7, 37.2],
-    [-2.1, 36.5], [-4.4, 36.3], [-5.5, 35.9], [-6.5, 36.3], [-6.5, 36.9], [-7.4, 36.9], [-9.2, 36.7], [-9.2, 38.3],
-    [-9.7, 38.6], [-9.2, 39.6], [-9.0, 40.9], [-9.2, 42.0], [-9.5, 42.9],
-  ].map(([lon, lat]) => `${((lon + 10.3) * 82).toFixed(0)},${((44.2 - lat) * 112).toFixed(0)}`).join(' ');
-  const MAPA_COMPLETO = { x: 0, y: -10, w: 1160, h: 940 };
+  const punto = (c) => [CIUDADES[c][1], CIUDADES[c][2]];
+  const completo = () => ({ x: 0, y: -10, w: MAPA.ancho, h: MAPA.alto });
 
   function svgMapa() {
     const b = resaltado !== null ? BILLETES[resaltado] : null;
-    let s = `<polygon class="tierra" points="${TIERRA}"/>`;
+    let s = MAPA.costa ? `<polygon class="tierra" points="${MAPA.costa}"/>` : '';
     for (const r of rutas) {
       const [x1, y1] = punto(r.a);
       const [x2, y2] = punto(r.b);
@@ -294,13 +298,14 @@
       s += `<circle class="ciudad ${marcada ? 'marcada' : ''}" cx="${x}" cy="${y}" r="${marcada ? 17 : 10}"/>` +
         `<text class="rotulo ${marcada ? 'marcada' : ''}" x="${x + dx}" y="${y + dy}" text-anchor="${ancla}">${ciudad(c)}</text>`;
     }
-    const z = zoom || MAPA_COMPLETO;
-    return `<svg id="mapa" viewBox="${z.x} ${z.y} ${z.w} ${z.w * MAPA_COMPLETO.h / MAPA_COMPLETO.w}">${s}</svg>`;
+    const z = zoom || completo();
+    return `<svg id="mapa" class="${vista.mapa}" viewBox="${z.x} ${z.y} ${z.w} ${z.w * MAPA.alto / MAPA.ancho}">${s}</svg>`;
   }
 
   function gestosMapa() {
     const svg = document.getElementById('mapa');
     if (!svg) return;
+    const MAPA_COMPLETO = completo();
     const dedos = new Map();
     let movido = 0;
     let ruta = null;
@@ -419,7 +424,7 @@
       <p>Puntos por vía según su largo: ${Object.entries(JUEGO.PUNTOS).slice(0, 5).map(([l, p]) => `${l}→${p}`).join(', ')}.</p>
       <p>Cada billete pide unir dos ciudades con tus vías: si lo logras sumas sus puntos; si no, los restas.</p>
       <p>Cuando a alguien le quedan 2 vagones o menos, hay una última ronda. El recorrido continuo más largo suma ${JUEGO.PREMIO_LARGO}.</p>
-      <p>Con 2 o 3 jugadores, de cada vía doble solo se usa una.</p>`);
+      <p>Las vías dobles pueden ser de dos jugadores distintos, una cada uno.</p>`);
   }
 
   function htmlPanel() {
@@ -430,7 +435,7 @@
           <h3>${p + 1}. ${esc(f.nombre)} <b>${f.total}</b></h3>
           <p>Vías ${f.vias} · Billetes ${f.porBilletes} · Recorrido ${f.largo}${f.premio ? ` (+${f.premio})` : ''}</p>
           <p class="mini">${f.billetes.map((b) => `${b.hecho ? '✅' : '❌'} ${textoBillete(b.id)}`).join('<br>')}</p></div>`).join('')}
-        ${sala.anfitrion ? '<button data-a="revancha">Otra partida</button>' : '<p>El anfitrión puede empezar otra.</p>'}
+        ${sala.anfitrion ? Object.entries(MAPAS).map(([id, m]) => `<button data-a="revancha" data-mapa="${id}">Otra partida: ${m.nombre}</button>`).join('') : '<p>El anfitrión puede empezar otra.</p>'}
         <button class="suave" data-a="mirar">Ver el mapa</button><button class="suave" data-a="salir">Salir</button>`, false);
     }
     if (v.oferta) {
@@ -459,7 +464,7 @@
       if (dueno !== undefined) cuerpo = `<p>Ya es de ${esc(v.jugadores[dueno].nombre)}.</p>`;
       else if (v.fase !== 'juego' || v.turno !== v.yo) cuerpo = '<p>Podrás ocuparla en tu turno.</p>';
       else if (v.robadas) cuerpo = '<p>Ya has robado una carta este turno.</p>';
-      else if (!JUEGO.libre({ duenos: v.duenos, jugadores: v.jugadores }, v.yo, r)) cuerpo = '<p>No puedes ocuparla (vía doble o te faltan vagones).</p>';
+      else if (!JUEGO.libre({ mapa: v.mapa, duenos: v.duenos, jugadores: v.jugadores }, v.yo, r)) cuerpo = '<p>No puedes ocuparla (ya tienes la otra vía de la doble o te faltan vagones).</p>';
       else {
         const op = JUEGO.pagos(v.mano, r);
         cuerpo = op.length
@@ -514,12 +519,14 @@
       } catch {}
     },
     empezar: () => {
-      sala.estado = JUEGO.crear(sala.gente.map((p) => p.nombre));
+      sala.estado = JUEGO.crear(sala.gente.map((p) => p.nombre), Math.random, sala.mapa);
       difundir();
     },
-    revancha: () => {
+    mapa: (el) => { sala.mapa = el.dataset.mapa; difundir(); },
+    revancha: (el) => {
+      sala.mapa = el.dataset.mapa;
       const v = sala.estado.v;
-      sala.estado = JUEGO.crear(sala.gente.map((p) => p.nombre));
+      sala.estado = JUEGO.crear(sala.gente.map((p) => p.nombre), Math.random, sala.mapa);
       sala.estado.v = v + 1;
       zoom = resaltado = null;
       oculto = false;
