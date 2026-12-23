@@ -1,0 +1,90 @@
+:root { --fondo:#1f3a3d; --papel:#fbf6ea; --tinta:#22303a; --acento:#f2a93b; --mar:#a9d3de; --tierra:#efe6cf; }
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; overflow: hidden; background: var(--fondo); color: var(--papel); font: 16px/1.4 system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
+#app { height: 100dvh; }
+button, input { font: inherit; border: 0; border-radius: 10px; }
+button { background: var(--acento); color: var(--tinta); font-weight: 700; padding: 12px 16px; cursor: pointer; }
+button:disabled { opacity: .45; cursor: default; }
+button.suave { background: #ffffff22; color: inherit; }
+input { padding: 12px; background: var(--papel); color: var(--tinta); text-align: center; width: 100%; user-select: text; -webkit-user-select: text; }
+.fila { display: flex; gap: 8px; }
+.fila > button:not(.menu) { flex: 1; }
+
+.portada { height: 100%; overflow: auto; max-width: 420px; margin: auto; padding: 24px; display: flex; flex-direction: column; gap: 12px; text-align: center; }
+.portada > * { flex-shrink: 0; }
+.loco { font-size: 72px; line-height: 1; }
+h1 { font-size: 40px; }
+.codigo { letter-spacing: .2em; font-size: 48px; }
+.qr { background: #fff; border-radius: 12px; width: 180px; margin: auto; }
+.qr svg { display: block; width: 100%; height: auto; }
+.lista { list-style: none; text-align: left; }
+.lista li { padding: 6px 0; }
+.lista b { display: inline-block; width: 26px; text-align: center; border-radius: 50%; color: #fff; margin-right: 8px; }
+
+.partida { height: 100%; display: flex; flex-direction: column; }
+header { display: flex; gap: 4px; padding: calc(4px + env(safe-area-inset-top)) 4px 4px; }
+.jugador { flex: 1; min-width: 0; border-radius: 8px; border: 2px solid var(--c); padding: 2px 4px; font-size: 11px; }
+.jugador b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+.jugador.activo { background: var(--c); color: #fff; }
+.jugador.fuera { opacity: .45; }
+.lienzo { flex: 1; min-height: 0; position: relative; background: var(--mar); }
+.flotante { position: absolute; right: 8px; bottom: 8px; padding: 6px 12px; }
+footer { padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 6px; }
+.guia { font-weight: 700; text-align: center; font-size: 14px; }
+.guia.mia { color: var(--acento); }
+.guia small { display: block; font-weight: 400; color: var(--papel); opacity: .7; }
+.mesa, .mano { display: flex; gap: 6px; justify-content: center; min-height: 52px; align-items: center; }
+.mano { gap: 4px; }
+.carta { position: relative; flex: 1; max-width: 62px; height: 52px; padding: 0; font-size: 22px; border: 2px solid #fff; }
+.carta:disabled { opacity: 1; }
+.mesa .carta:disabled { opacity: .6; }
+.carta i { position: absolute; right: -3px; bottom: -3px; background: var(--papel); color: var(--tinta); border-radius: 9px; font: 700 13px system-ui; padding: 0 5px; }
+.carta.mazo { background: #5c4a78; color: #fff; font-size: 14px; }
+.carta.vacia { border-style: dashed; opacity: .3; }
+.c-r { background: #e03131; fill: #e03131; color: #fff; }
+.c-a { background: #1c7ed6; fill: #1c7ed6; color: #fff; }
+.c-v { background: #2f9e44; fill: #2f9e44; color: #fff; }
+.c-m { background: #ffd43b; fill: #ffd43b; color: #222; }
+.c-n { background: #343a40; fill: #343a40; color: #fff; }
+.c-j { background: #f76707; fill: #f76707; color: #fff; }
+.c-x { fill: #adb5bd; }
+.c-\* { background: linear-gradient(135deg, #e03131, #ffd43b, #2f9e44, #1c7ed6); }
+
+#mapa { width: 100%; height: 100%; touch-action: none; display: block; }
+.tierra { fill: var(--tierra); stroke: #8a7f66; stroke-width: 3; stroke-linejoin: round; }
+.hueco { stroke: #555; stroke-width: 1.5; }
+.vagon { stroke: #111; stroke-width: 3; }
+.chapa { fill: #fff; pointer-events: none; }
+.numero { font-size: 14px; font-weight: 800; fill: #111; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.marca { font-size: 11px; fill: #fff; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.marca.oscura { fill: #222; }
+.toque { fill: transparent; }
+.ciudad { fill: #fff; stroke: var(--tinta); stroke-width: 4; pointer-events: none; }
+.ciudad.marcada { fill: #ff2d95; }
+.rotulo { font-size: 22px; font-weight: 700; fill: var(--tinta); stroke: var(--tierra); stroke-width: 5; paint-order: stroke; pointer-events: none; }
+.rotulo.marcada { fill: #b4005f; font-size: 28px; }
+
+.velo { position: fixed; inset: 0; background: #0009; display: flex; align-items: flex-end; justify-content: center; }
+.ventana { background: var(--papel); color: var(--tinta); width: 100%; max-width: 480px; max-height: 85dvh; overflow: auto; border-radius: 18px 18px 0 0; padding: 18px 18px calc(18px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; }
+.ventana > * { flex-shrink: 0; }
+.ventana ul { padding-left: 20px; }
+.ventana button.suave { background: #0000001a; }
+.billete { background: #fff; border: 2px solid #d9cfb8; text-align: left; }
+.billete.si { border-color: #2f9e44; background: #ebfbee; }
+.billete b { float: right; }
+.pago { background: var(--acento); }
+.resultado { border-left: 6px solid var(--c); padding-left: 10px; }
+.resultado h3 b { float: right; }
+.resultado .mini { font-size: 13px; }
+.resultado .mini b { margin-left: 4px; }
+.volver { position: fixed; left: 50%; top: 64px; transform: translateX(-50%); box-shadow: 0 2px 8px #0006; }
+
+#aviso { position: fixed; left: 50%; top: 56px; transform: translateX(-50%); background: var(--tinta); color: #fff; padding: 10px 16px; border-radius: 20px; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 9; max-width: 90vw; text-align: center; }
+#aviso.ver { opacity: 1; }
+body.sin-red::after { content: 'Reconectando…'; position: fixed; top: 0; left: 0; right: 0; background: #c92a2a; color: #fff; text-align: center; font-size: 13px; }
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .partida { display: grid; grid-template-columns: 1fr 340px; grid-template-rows: auto 1fr; }
+  header { grid-column: 1 / -1; }
+  footer { overflow: auto; }
+}
