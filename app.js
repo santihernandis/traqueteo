@@ -565,9 +565,15 @@
     cerrar: () => { panel = null; sala ? pintar() : pintarInicio(); },
   };
 
+  // Al tocar una vía, el móvil lanza después un clic sobre la ventana recién abierta:
+  // solo cuentan los clics que empezaron en el mismo botón.
+  let apoyado = null;
+  document.addEventListener('pointerdown', (e) => { apoyado = e.target; }, true);
+
   $app.addEventListener('click', (e) => {
     const el = e.target.closest('[data-a]');
     if (!el || el.disabled) return;
+    if (e.detail && !el.contains(apoyado)) return; // detail 0 = teclado
     // Tocar dentro de la ventana no la cierra.
     if (el.classList.contains('velo') && e.target !== el) return;
     ACCIONES[el.dataset.a]?.(el);
