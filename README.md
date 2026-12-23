@@ -23,7 +23,7 @@ tiende vías por la península y cumple tus billetes secretos.
 `node --test` prueba las reglas (`juego.js`). El mapa y los billetes están en `mapa.js`.
 
 ## Publicar con GitHub Pages
-Settings → Pages → *Deploy from a branch* → rama `main`, carpeta `/ (root)`.
+La web se publica desde la rama `gh-pages`. Para actualizarla: `git push origin main main:gh-pages`.
 
 ## Créditos
 [MQTT.js](https://github.com/mqttjs/MQTT.js) (MIT, ver `LICENSE-mqtt.md`) y
