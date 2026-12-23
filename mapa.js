@@ -99,6 +99,18 @@
     gra-alm 2 j
     gra-mur 4 v
     alm-mur 3 a
+    val-ibz 3 r
+    ali-ibz 3 m
+    ibz-pal 2 x/x
+    pal-mah 2 x
+    bcn-pal 4 v/n
+    bcn-mah 4 j
+    far-lpm 6 a
+    cad-tfe 6 m
+    cad-ace 5 r
+    lpm-tfe 2 v
+    tfe-lpg 2 x/x
+    lpg-ace 3 j
   `;
 
   const PARES = `
@@ -108,6 +120,7 @@
     san-ali san-sev bil-sev bil-val and-mad and-sev and-val bcn-sev bcn-sal ali-sal
     leo-bcn pam-cob mur-vll sev-zar
     cor-bil vig-sal opo-bad lis-sev mad-bcn mad-ali mad-pam val-bur zar-cre cac-val
+    mad-tfe bcn-lpg sev-ace lis-lpg cor-lpm bil-pal mad-mah zar-ibz mad-pal sev-ibz val-mah
   `.trim().split(/\s+/);
 
   // Metro de Madrid, muy resumido: nombre, x, y, lado de la etiqueta (esquema propio).
@@ -274,6 +287,20 @@
     const [nombre, lon, lat, lado] = CIUDADES[c];
     iberia[c] = [nombre, ...xy(lon, lat), lado];
   }
+  // Baleares y Canarias (estas en un recuadro, más cerca de lo que están).
+  Object.assign(iberia, {
+    ibz: ['Ibiza', 975, 600, 's'],
+    pal: ['Palma', 1070, 515, 's'],
+    mah: ['Mahón', 1190, 465, 'n'],
+    lpm: ['La Palma', 75, 1045, 's'],
+    tfe: ['Tenerife', 215, 1085, 's'],
+    lpg: ['Gran Canaria', 370, 1105, 's'],
+    ace: ['Lanzarote', 520, 1025, 's'],
+  });
+  const ISLAS = [ // centro x, centro y, radio x, radio y
+    [975, 600, 34, 26], [1075, 510, 62, 44], [1190, 465, 42, 20],
+    [75, 1045, 28, 38], [215, 1085, 55, 30], [370, 1105, 40, 38], [525, 1020, 30, 50],
+  ];
   const COSTA = [
     [-9.6, 43.6], [-7.6, 44.0], [-5.8, 43.8], [-3.5, 43.75], [-1.7, 43.6], [-0.3, 43.1], [1.4, 43.0], [3.4, 42.6],
     [3.4, 41.9], [2.3, 41.1], [1.0, 40.85], [0.0, 39.8], [0.2, 38.7], [-0.4, 38.0], [-0.7, 37.5], [-1.7, 37.2],
@@ -282,7 +309,8 @@
   ].map(([lon, lat]) => xy(lon, lat).map(Math.round).join(',')).join(' ');
 
   const MAPAS = {
-    iberia: montar('Península', 35, 1160, 940, iberia, VIAS, PARES, { costa: COSTA }),
+    iberia: montar('España y Portugal', 35, 1270, 1170, iberia, VIAS, PARES,
+      { costa: COSTA, islas: ISLAS, recuadro: [15, 965, 570, 190, 'Canarias'] }),
     metro: montar('Metro de Madrid', 30, 1120, 1170, METRO, VIAS_METRO, PARES_METRO, {}),
   };
 

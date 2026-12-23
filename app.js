@@ -226,7 +226,7 @@
     const invitacion = (location.hash.slice(1) || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5);
     $app.innerHTML = `<section class="portada">
       <div class="loco">🚂</div><h1>Traqueteo</h1>
-      <p>Tiende tus vías por la península o por el metro de Madrid. De 2 a 5 jugadores, cada uno con su móvil.</p>
+      <p>Tiende tus vías por España y Portugal o por el metro de Madrid. De 2 a 5 jugadores, cada uno con su móvil.</p>
       <input id="nombre" maxlength="12" placeholder="Tu nombre" autocomplete="nickname" value="${esc(guardado.leer('nombre') || '')}">
       ${invitacion ? `<button data-a="unirse">Entrar en la sala ${invitacion}</button>` : '<button data-a="crear">Crear sala</button>'}
       <div class="fila"><input id="codigo" maxlength="5" placeholder="CÓDIGO" autocapitalize="characters" autocomplete="off" value="${invitacion}">
@@ -267,6 +267,11 @@
   function svgMapa() {
     const b = resaltado !== null ? BILLETES[resaltado] : null;
     let s = MAPA.costa ? `<polygon class="tierra" points="${MAPA.costa}"/>` : '';
+    for (const [cx, cy, rx, ry] of MAPA.islas || []) s += `<ellipse class="tierra" cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"/>`;
+    if (MAPA.recuadro) {
+      const [x, y, w, h, titulo] = MAPA.recuadro;
+      s += `<rect class="recuadro" x="${x}" y="${y}" width="${w}" height="${h}" rx="14"/><text class="rotulo" x="${x + w - 14}" y="${y + h - 14}" text-anchor="end">${titulo}</text>`;
+    }
     for (const r of rutas) {
       const [x1, y1] = punto(r.a);
       const [x2, y2] = punto(r.b);

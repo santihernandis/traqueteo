@@ -1,7 +1,7 @@
 # 🚂 Traqueteo
 
 Juego de trenes por turnos para 2 a 5 personas, cada una con su móvil: roba cartas,
-tiende vías por la península o por el metro de Madrid y cumple tus billetes secretos.
+tiende vías por España y Portugal o por el metro de Madrid y cumple tus billetes secretos.
 
 **Jugar:** https://santihernandis.github.io/traqueteo/
 

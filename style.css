@@ -53,6 +53,7 @@ footer { padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); display: flex
 #mapa { width: 100%; height: 100%; touch-action: none; display: block; }
 #mapa.metro { background: var(--tierra); }
 .tierra { fill: var(--tierra); stroke: #8a7f66; stroke-width: 3; stroke-linejoin: round; }
+.recuadro { fill: none; stroke: var(--tinta); stroke-width: 3; stroke-dasharray: 10 8; }
 .hueco { stroke: #555; stroke-width: 1.5; }
 .vagon { stroke: #111; stroke-width: 3; }
 .chapa { fill: #fff; pointer-events: none; }
