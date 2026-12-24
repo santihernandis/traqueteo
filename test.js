@@ -26,6 +26,9 @@ test('nadie ve las cartas de los demás', () => {
   assert.deepStrictEqual(v.mano, s.jugadores[0].mano);
   assert.strictEqual(v.jugadores[1].mano, undefined);
   assert.strictEqual(typeof v.mazo, 'number');
+  const tele = J.publica(s);
+  assert.ok(!('mano' in tele) && !('billetes' in tele) && !('oferta' in tele));
+  assert.ok(tele.jugadores.every((j) => j.mano === undefined && typeof j.billetes === 'number'));
 });
 
 test('no se juega fuera de turno ni el comodín como segunda carta', () => {

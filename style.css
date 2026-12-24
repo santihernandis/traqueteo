@@ -85,6 +85,18 @@ footer { padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); display: flex
 #aviso.ver { opacity: 1; }
 body.sin-red::after { content: 'Reconectando…'; position: fixed; top: 0; left: 0; right: 0; background: #c92a2a; color: #fff; text-align: center; font-size: 13px; }
 
+.tele { height: 100%; display: grid; grid-template-columns: 1fr clamp(240px, 28vw, 460px); font-size: clamp(14px, 1.3vw, 24px); }
+.tele .lienzo { min-width: 0; }
+.tele .toque { display: none; }
+.tele aside { overflow: auto; padding: 1em; display: flex; flex-direction: column; gap: .6em; text-align: center; }
+.tele aside > * { flex-shrink: 0; }
+.tele .jugador { flex: none; text-align: left; font-size: 1em; padding: .3em .6em; }
+.tele .jugador b { font-size: 1.15em; }
+.tele .resultado { text-align: left; }
+.tele .qr { width: min(70%, 260px); }
+.cronica { text-align: left; opacity: .85; font-size: .85em; }
+body.sin-anfitrion::before { content: 'El móvil del anfitrión no responde'; position: fixed; bottom: 0; left: 0; right: 0; background: #c92a2a; color: #fff; text-align: center; z-index: 9; }
+
 @media (orientation: landscape) and (max-height: 560px) {
   .partida { display: grid; grid-template-columns: 1fr 340px; grid-template-rows: auto 1fr; }
   header { grid-column: 1 / -1; }

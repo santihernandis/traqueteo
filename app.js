@@ -54,6 +54,16 @@
 
   // ---------- Anfitrión ----------
   const vistos = {};
+  const teles = new Map(); // pantallas que solo miran: id -> última señal
+
+  function mensajeTele() {
+    return {
+      t: 'estado',
+      mapa: sala.mapa || 'iberia',
+      gente: sala.gente.map((p) => ({ nombre: p.nombre, aqui: conectado(p.id) })),
+      vista: sala.estado ? JUEGO.publica(sala.estado) : null,
+    };
+  }
 
   function guardarSala() {
     if (sala?.anfitrion) guardado.poner('sala', sala);
@@ -76,11 +86,20 @@
   function difundir() {
     guardarSala();
     for (const p of sala.gente) if (p.id !== miId) con.a(p.id, mensajePara(p.id));
+    for (const [id, cuando] of teles) {
+      if (Date.now() - cuando > 30000) teles.delete(id);
+      else con.a(id, mensajeTele());
+    }
     recibirEstado(mensajePara(miId));
   }
 
   function alAnfitrion(m) {
     if (!sala || typeof m.id !== 'string' || !/^[0-9a-f]{16}$/.test(m.id) || m.id === miId) return;
+    if (m.t === 'mirar') {
+      if (teles.size >= 4 && !teles.has(m.id)) return;
+      teles.set(m.id, Date.now());
+      return con.a(m.id, mensajeTele());
+    }
     const i = sala.gente.findIndex((p) => p.id === m.id);
     const volvia = i >= 0 && !conectado(m.id);
     vistos[m.id] = Date.now();
@@ -167,6 +186,67 @@
     else if (m.t === 'no') { avisar(m.motivo); salir(false); }
   }
 
+  // ---------- Tele ----------
+  let ultimaSenal = 0;
+
+  async function ponerTele(codigo) {
+    pintarEspera('Conectando la tele a la sala ' + codigo + '…');
+    const id = [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join('');
+    try {
+      con = await RED.invitado(codigo, id, (m) => {
+        if (m.t !== 'estado') return;
+        ultimaSenal = Date.now();
+        recibirEstado(m);
+      }, estadoRed);
+    } catch {
+      avisar('No encuentro esa sala. Revisa el código.');
+      return pintarInicio();
+    }
+    sala = { codigo, tele: true };
+    history.replaceState(null, '', '#tele-' + codigo);
+    const mirar = () => {
+      con.enviar({ t: 'mirar' });
+      document.body.classList.toggle('sin-anfitrion', Date.now() - ultimaSenal > 13000);
+    };
+    ultimaSenal = Date.now();
+    con.alVolver = mirar;
+    mirar();
+    clearInterval(latido);
+    latido = setInterval(mirar, 4000);
+    pintarEspera(`Esperando al móvil del anfitrión de la sala ${codigo}…`);
+    // Que la pantalla no se apague, si el navegador lo permite.
+    navigator.wakeLock?.request('screen').catch(() => {});
+  }
+
+  function pintarTele() {
+    const v = vista;
+    const qr = qrcode(0, 'M');
+    qr.addData(enlace());
+    qr.make();
+    let lateral;
+    if (!v) {
+      lateral = `<p>Entrad con el móvil</p><h1 class="codigo">${sala.codigo}</h1>
+        <div class="qr">${qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true })}</div>
+        <p>Mapa: <b>${MAPA.nombre}</b></p>
+        <ul class="lista">${gente.map((p, i) => `<li><b style="background:${TINTA[i]}">${FICHA[i]}</b> ${esc(p.nombre)}</li>`).join('')}</ul>`;
+    } else if (v.fase === 'fin') {
+      lateral = `<h2>🏆 Gana ${esc(v.final[0].nombre)}</h2>${v.final.map((f, p) => `<div class="resultado" style="--c:${TINTA[f.i]}">
+        <h3>${p + 1}. ${esc(f.nombre)} <b>${f.total}</b></h3>
+        <p>Vías ${f.vias} · Billetes ${f.porBilletes} · Recorrido ${f.largo}${f.premio ? ` (+${f.premio})` : ''}</p></div>`).join('')}`;
+    } else {
+      lateral = `<h2>${v.ultima !== null ? '🚨 Última ronda<br>' : ''}${v.fase === 'inicio' ? 'Eligiendo billetes…' : `Turno de ${esc(v.jugadores[v.turno].nombre)}`}</h2>
+        ${v.jugadores.map((j, i) => `<div class="jugador ${v.fase === 'juego' && v.turno === i ? 'activo' : ''} ${gente[i]?.aqui ? '' : 'fuera'}" style="--c:${TINTA[i]}">
+          <b>${FICHA[i]} ${esc(j.nombre)}</b><span>⭐${j.puntos} 🚃${j.vagones} 🂠${j.cartas} 🎫${j.billetes}</span></div>`).join('')}
+        <div class="mesa">${v.mercado.map((c) => (c ? carta(c, '', 'disabled') : '<span class="carta vacia"></span>')).join('')}</div>
+        <div class="cronica">${v.diario.slice().reverse().map((t) => `<p>${esc(t)}</p>`).join('')}</div>
+        <small>Sala ${sala.codigo}</small>`;
+    }
+    $app.innerHTML = `<section class="tele">
+      <div class="lienzo">${svgMapa()}</div>
+      <aside>${lateral}<button data-a="quitarTele" class="suave">Salir del modo tele</button></aside>
+    </section>`;
+  }
+
   // ---------- Común ----------
   function recibirEstado(m) {
     const antes = vista;
@@ -175,6 +255,11 @@
     gente = m.gente;
     vista = m.vista;
     esperandoRespuesta = false;
+    if (sala.tele) {
+      usarMapa(vista ? vista.mapa : mapaSala);
+      if (cambio || !document.querySelector('.tele')) pintarTele();
+      return;
+    }
     if (!cambio) return;
     if (vista && vista.turno === vista.yo && vista.fase === 'juego' && (!antes || antes.turno !== antes.yo || antes.fase !== 'juego')) {
       navigator.vibrate?.(200);
@@ -232,6 +317,7 @@
       <div class="fila"><input id="codigo" maxlength="5" placeholder="CÓDIGO" autocapitalize="characters" autocomplete="off" value="${invitacion}">
       <button data-a="unirse" class="suave">Unirme</button></div>
       ${invitacion ? '<button data-a="crear" class="suave">Crear otra sala</button>' : ''}
+      <button data-a="tele" class="suave">📺 Usar esta pantalla como tele</button>
       <button data-a="ayuda" class="suave">Cómo se juega</button>
     </section>${panel === 'ayuda' ? htmlAyuda() : ''}`;
   }
@@ -248,6 +334,7 @@
       <p>Código de la sala</p><h1 class="codigo">${sala.codigo}</h1>
       <div class="qr">${qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true })}</div>
       <button data-a="compartir" class="suave">Enviar invitación</button>
+      <button data-a="infoTele" class="suave">📺 Poner el mapa en la tele</button>
       ${sala.anfitrion
         ? `<div class="fila">${Object.entries(MAPAS).map(([id, m]) => `<button data-a="mapa" data-mapa="${id}" class="${id === mapaSala ? '' : 'suave'}">${m.nombre}</button>`).join('')}</div>`
         : `<p>Mapa: <b>${MAPAS[mapaSala].nombre}</b></p>`}
@@ -257,7 +344,7 @@
            <small>Tu móvil guarda la partida: no cierres esta página.</small>`
         : '<p>Esperando a que el anfitrión empiece…</p>'}
       <button data-a="salir" class="suave">Salir</button>
-    </section>`;
+    </section>${panel === 'tele' ? htmlInfoTele() : ''}`;
   }
 
   // ---------- Mapa ----------
@@ -304,7 +391,7 @@
         `<text class="rotulo ${marcada ? 'marcada' : ''}" x="${x + dx}" y="${y + dy}" text-anchor="${ancla}">${ciudad(c)}</text>`;
     }
     const z = zoom || completo();
-    return `<svg id="mapa" class="${vista.mapa}" viewBox="${z.x} ${z.y} ${z.w} ${z.w * MAPA.alto / MAPA.ancho}">${s}</svg>`;
+    return `<svg id="mapa" class="${vista ? vista.mapa : mapaSala}" viewBox="${z.x} ${z.y} ${z.w} ${z.w * MAPA.alto / MAPA.ancho}">${s}</svg>`;
   }
 
   function gestosMapa() {
@@ -432,6 +519,15 @@
       <p>Las vías dobles pueden ser de dos jugadores distintos, una cada uno.</p>`);
   }
 
+  function htmlInfoTele() {
+    return ventana(`<h2>📺 El mapa en la tele</h2>
+      <p>En un ordenador conectado a la tele, o en el navegador de la propia tele, abre:</p>
+      <p><b>${esc(location.host + location.pathname)}</b></p>
+      <p>Pulsa <b>Usar esta pantalla como tele</b> y escribe el código <b>${sala.codigo}</b>.</p>
+      <p>No dupliques en la tele la pantalla del móvil con el que juegas: se verían tus billetes.</p>
+      <button data-a="enlaceTele">Enviar enlace de la tele</button>`);
+  }
+
   function htmlPanel() {
     const v = vista;
     if (v.fase === 'fin') {
@@ -455,10 +551,12 @@
     }
     if (panel === 'diario') return ventana(`<h2>Lo último</h2>${v.diario.slice().reverse().map((t) => `<p>${esc(t)}</p>`).join('')}`);
     if (panel === 'ayuda') return htmlAyuda();
+    if (panel === 'tele') return htmlInfoTele();
     if (panel === 'menu') {
       return ventana(`<h2>Sala ${sala.codigo}</h2>
         <button class="suave" data-a="ayuda">Cómo se juega</button>
         <button class="suave" data-a="compartir">Enviar enlace (para volver a entrar)</button>
+        <button class="suave" data-a="infoTele">📺 Poner el mapa en la tele</button>
         ${sala.anfitrion ? '<button class="suave" data-a="saltar">Saltar el turno actual</button>' : ''}
         <button class="suave" data-a="abandonar">Abandonar la partida</button>`);
     }
@@ -488,6 +586,7 @@
 
   function pintar() {
     if (!sala) return pintarInicio();
+    if (sala.tele) return pintarTele();
     if (!vista) return pintarSala();
     const obligatorio = vista.fase === 'fin' || vista.oferta;
     if (!obligatorio) oculto = false;
@@ -509,6 +608,20 @@
   };
 
   const ACCIONES = {
+    tele: () => {
+      const c = document.getElementById('codigo').value.toUpperCase().replace(/[^A-Z]/g, '');
+      if (c.length !== 5) return avisar('Escribe arriba el código de la sala (5 letras)');
+      ponerTele(c);
+    },
+    quitarTele: () => { history.replaceState(null, '', location.pathname + location.search); location.reload(); },
+    infoTele: () => { panel = 'tele'; pintar(); },
+    enlaceTele: async () => {
+      const url = location.href.split('#')[0] + '#tele-' + sala.codigo;
+      try {
+        if (navigator.share) await navigator.share({ title: 'Traqueteo en la tele', url });
+        else { await navigator.clipboard.writeText(url); avisar('Enlace copiado'); }
+      } catch {}
+    },
     crear: () => { const n = nombreEscrito(); if (n) abrirSala(null, n); },
     unirse: () => {
       const n = nombreEscrito();
@@ -596,13 +709,16 @@
     if (document.visibilityState !== 'visible' || !con) return;
     con.reconectar();
     if (sala?.anfitrion) difundir();
+    else if (sala?.tele) con.enviar({ t: 'mirar' });
     else if (sala) con.enviar({ t: 'latido', v: vista ? vista.v : 0 });
   });
 
   // Volver a la partida tras recargar.
   const previa = guardado.leer('sala');
   const hash = location.hash.slice(1).toUpperCase();
-  if (previa && (!hash || hash === previa.codigo)) {
+  const enTele = /^TELE-([A-Z]{5})$/.exec(hash);
+  if (enTele) ponerTele(enTele[1]);
+  else if (previa && (!hash || hash === previa.codigo)) {
     if (previa.anfitrion) abrirSala(previa);
     else entrar(previa.codigo, previa.nombre);
   } else pintarInicio();

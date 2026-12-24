@@ -270,19 +270,26 @@
     apuntar(s, `🏁 Fin de la partida: gana ${s.final[0].nombre}`);
   }
 
-  // Lo que puede ver el jugador i: nunca las manos ajenas ni el mazo.
-  function vista(s, i) {
-    const yo = s.jugadores[i];
-    const red = redDe(s, i);
+  // Lo que puede ver cualquiera en la mesa (también la tele): sin manos, billetes ni mazo.
+  function publica(s) {
     return {
-      v: s.v, mapa: s.mapa, fase: s.fase, turno: s.turno, robadas: s.robadas, yo: i,
-      mercado: s.mercado, mazo: s.mazo.length + s.descartes.length, pilaBilletes: s.billetes.length,
-      duenos: s.duenos, ultima: s.ultima, diario: s.diario.slice(-8), final: s.final,
-      puedeHacerAlgo: s.fase === 'juego' && s.turno === i ? puedeHacerAlgo(s, i) : true,
+      v: s.v, mapa: s.mapa, fase: s.fase, turno: s.turno, mercado: s.mercado,
+      mazo: s.mazo.length + s.descartes.length, duenos: s.duenos, ultima: s.ultima,
+      diario: s.diario.slice(-8), final: s.final,
       jugadores: s.jugadores.map((j) => ({
         nombre: j.nombre, vagones: j.vagones, puntos: j.puntos,
         cartas: j.mano.length, billetes: j.billetes.length, eligiendo: !!j.oferta,
       })),
+    };
+  }
+
+  // Lo que puede ver el jugador i: lo público y sus propias cartas.
+  function vista(s, i) {
+    const yo = s.jugadores[i];
+    const red = redDe(s, i);
+    return {
+      ...publica(s), robadas: s.robadas, yo: i, pilaBilletes: s.billetes.length,
+      puedeHacerAlgo: s.fase === 'juego' && s.turno === i ? puedeHacerAlgo(s, i) : true,
       mano: yo.mano,
       billetes: yo.billetes.map((id) => ({ id, hecho: conectadas(red, mapaDe(s).billetes[id].a, mapaDe(s).billetes[id].b) })),
       oferta: yo.oferta,
@@ -290,6 +297,6 @@
     };
   }
 
-  g.JUEGO = { COLORES, PUNTOS, PREMIO_LARGO, crear, jugar, saltar, vista, pagos, libre, conectadas, masLargo, terminar };
+  g.JUEGO = { COLORES, PUNTOS, PREMIO_LARGO, crear, jugar, saltar, vista, publica, pagos, libre, conectadas, masLargo, terminar };
   if (typeof module !== 'undefined') module.exports = g.JUEGO;
 })(typeof window !== 'undefined' ? window : globalThis);

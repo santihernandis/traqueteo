@@ -10,6 +10,10 @@ tiende vías por España y Portugal o por el metro de Madrid y cumple tus billet
 2. Las demás escanean el QR, abren el enlace o escriben el código.
 3. El anfitrión pulsa **Empezar**. Las reglas están en **Cómo se juega**.
 
+## En la tele
+Abre la web en un ordenador conectado a la tele (o en el navegador de la tele), escribe el código
+de la sala y pulsa **Usar esta pantalla como tele**. Solo muestra lo que es público.
+
 ## Cómo funciona
 - Web estática. El móvil del anfitrión guarda la partida y aplica las reglas.
 - Los móviles se comunican por un servidor MQTT público y gratuito (EMQX; si no responde, HiveMQ).
